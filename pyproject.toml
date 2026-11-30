@@ -70,3 +70,9 @@ lint.select = [
 lint.per-file-ignores."scripts/**/*.py" = [
   "T20", # print
 ]
+
+[tool.pyrefly]
+project-includes = [
+  "**/*.ipynb",
+  "**/*.py*",
+]
