@@ -34,7 +34,15 @@ def main():
         )
 
     mp = MapPlot(
-        title="2008-2026 DEP Water Sheet+Rill Erosion by County",
+        title="2008-2026 DEP Sheet+Rill Erosion by Water by County",
+        subtitle=(
+            f"County mean: {county_totals['yearly_erosion_ta'].mean():.1f} "
+            r"$T a^{-1} yr^{-1}$, "
+            f" 95%: {county_totals['yearly_erosion_ta'].quantile(0.95):.1f} "
+            r"$T a^{-1} yr^{-1}$,"
+            f" max: {county_totals['yearly_erosion_ta'].max():.1f} "
+            r"$T a^{-1} yr^{-1}$, HUC12 averages aggregated by county"
+        ),
         sector="state",
         state="MN",
         logo="dep",
@@ -46,8 +54,10 @@ def main():
         spacing="proportional",
         lblformat="%.1f",
         ilabel=True,
-        title="Sheet+Rill Erosion" r"$T a^{-1} yr^{-1}$",
+        title="Sheet+Rill Erosion " r"$T a^{-1} yr^{-1}$",
         cmap="viridis",
+        extend="max",
+        labelbuffer=0,
     )
     mp.postprocess(filename="MN_watererosion.png")
 
