@@ -54,9 +54,11 @@ YEARS = 2026 - 2006
 MIN_SLOPE = 0.003
 
 # Things to control for
-KNOBS = {
+KNOBS: dict[str, str | bool | None] = {
     "dummy_slope": True,  # Write placeholder into prj file
     "single_ofe": False,  # Simplify the flowpath into one OFE
+    "constant_landuse": None,  # Hard code a landuse to use for all fps
+    "constant_management": None,  # Hard code a management to use for all fps
 }
 
 # Note that the default used below is
@@ -84,7 +86,7 @@ FOREST = {
 }
 
 
-def do_rotation(scenario, zone, rotfn, landuse: str, management):
+def do_rotation(scenario, zone, rotfn, landuse: str, management: str):
     """Create the rotation file.
 
     Args:
@@ -216,6 +218,10 @@ def load_flowpath_from_db(conn: Connection, flowpath_id: int) -> pd.DataFrame:
         params={"flowpath_id": flowpath_id, "min_slope": MIN_SLOPE},
         index_col=None,
     )
+    if KNOBS["constant_landuse"] is not None:
+        flowpath["landuse"] = KNOBS["constant_landuse"]
+    if KNOBS["constant_management"] is not None:
+        flowpath["management"] = KNOBS["constant_management"]
     if KNOBS["single_ofe"] and flowpath["ofe"].max() > 1:
         # This is the algorithm, take the first / longest OFE and update
         # all points to that OFE
@@ -449,6 +455,15 @@ def workflow(conn: Connection, scenario: int):
         print(f"{sn:6s} {fn}")
 
 
+def ensure_filled_out(code: str | None) -> str | None:
+    """Ensure the value is well-formed."""
+    if code is None:
+        return None
+    if len(code) not in (1, YEARS):
+        raise ValueError("Hard coded must be a single character or full code.")
+    return (code * YEARS)[:YEARS]
+
+
 @click.command()
 @click.option("-s", "--scenario", type=int, help="DEP Scenario", required=True)
 @click.option(
@@ -465,10 +480,26 @@ def workflow(conn: Connection, scenario: int):
     is_flag=True,
     help="Simplify the flowpath into one OFE (for testing purposes)",
 )
-def main(scenario: int, ds: bool, so: bool):
+@click.option(
+    "--constant-landuse",
+    help="Specify a landuse code to use for all found flowpaths.",
+)
+@click.option(
+    "--constant-management",
+    help="Specify a management code to use for all found flowpaths.",
+)
+def main(
+    scenario: int,
+    ds: bool,
+    so: bool,
+    constant_landuse: str | None,
+    constant_management: str | None,
+):
     """Go main go"""
     KNOBS["dummy_slope"] = ds
     KNOBS["single_ofe"] = so
+    KNOBS["constant_landuse"] = ensure_filled_out(constant_landuse)
+    KNOBS["constant_management"] = ensure_filled_out(constant_management)
     with get_sqlalchemy_conn("dep") as pgconn:
         workflow(pgconn, scenario)
 
