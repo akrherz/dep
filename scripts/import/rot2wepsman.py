@@ -136,18 +136,33 @@ def workflow(df: pd.DataFrame, scenario: int):
 @click.option("-s", "--scenario", type=int, help="DEP Scenario", required=True)
 def main(scenario: int):
     """Go main go"""
+    myhucs = []
+    huc_limiter = ""
+    if Path("myhucs.txt").exists():
+        huc_limiter = " and h.huc12_code = ANY(:hucs) "
+        LOG.info("Only running for huc12_code in myhucs.txt")
+        with open("myhucs.txt", encoding="utf8") as fh:
+            for line in fh:
+                if line.strip():
+                    myhucs.append(line.strip())
     with get_sqlalchemy_conn("dep") as pgconn:
         df = pd.read_sql(
-            sql_helper("""
+            sql_helper(
+                """
         SELECT huc12_fpath_num, huc12_code
         from flowpath p JOIN flowpath_ofe o on (p.flowpath_id = o.flowpath_id)
         JOIN field f on (o.field_id = f.field_id)
         JOIN huc12 h on (h.huc12_id = f.huc12_id)
-        WHERE p.scenario_id = :scenario and o.ofe = 1
+        WHERE p.scenario_id = :scenario and o.ofe = 1 {huc_limiter}
         ORDER by huc12_code ASC
-            """),
+            """,
+                huc_limiter=huc_limiter,
+            ),
             pgconn,
-            params={"scenario": get_flowpath_scenario(scenario)},
+            params={
+                "scenario": get_flowpath_scenario(scenario),
+                "hucs": myhucs,
+            },
         )
 
     workflow(df, scenario)
